@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14191c">
+<title>창고 로봇 길 찾기</title>
+<meta name="description" content="같은 창고 지도에서 너비 우선·깊이 우선·탐욕·A* 네 방법을 시합시켜 보는 길 찾기 체험 — 확인한 칸, 길 길이, 기억 공간, 짐작의 규칙까지">
+<style>
+:root{--bg:#14191c;--card:#1b2327;--card2:#233036;--fg:#eef4f3;--mut:#9fb3b1;--line:#2f4148;
+--bfs:#5fb3ff;--dfs:#ff7da8;--gr:#ffd166;--as:#6fdc9a;--ok:#6fdc9a;--bad:#ff7d7d;--gold:#ffd166}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.55}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+h1{font-size:1.2rem;margin:6px 0}
+h1 small{display:block;font-size:.76rem;color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:5px;margin:10px 0}
+.tabs button{flex:1;padding:9px 2px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:10px;font-size:.84rem;font-weight:600}
+.tabs button.on{background:#1f4a3a;color:#fff;border-color:var(--as)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+h2{font-size:1rem;margin:2px 0 8px}
+.note{font-size:.86rem;color:var(--mut);margin:8px 0 0}
+.note b{color:var(--fg)}
+.btn{padding:11px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#239079,#6fdc9a);color:#0e1a14;font-weight:800;font-size:.95rem;flex:1}
+.btn.sec{background:var(--card2);border:1px solid var(--line);color:var(--fg);font-weight:700}
+.btn.sm{flex:none;padding:7px 11px;font-size:.82rem}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+.pill{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.84rem}
+.pill.on{border-color:var(--gold);background:#4a3e1a;color:#fff}
+canvas{display:block;width:100%;border-radius:12px;background:#0e1316;touch-action:manipulation}
+.say{background:#16343a;border-left:3px solid var(--as);border-radius:8px;padding:9px 11px;font-size:.92rem;margin-top:10px}
+.say b{color:#fff}
+.say.q{border-left-color:#ff9b5c;background:#2e2118}
+.res{margin-top:10px;font-size:.92rem;border-radius:10px;padding:10px 12px}
+.res.g{background:#16352a;border:1px solid #2f7a52}
+.res.r{background:#3a1d1d;border:1px solid #8a3a3a}
+.res.y{background:#3a3218;border:1px solid #8a7a3a}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.algs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.algs button{padding:9px 2px;border-radius:10px;border:2px solid var(--line);background:var(--card2);color:var(--fg);font-size:.8rem;font-weight:700}
+.algs button.on{background:#2a3a40}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}
+.stats div{background:var(--card2);border-radius:10px;padding:7px 4px;font-size:.74rem;color:var(--mut)}
+.stats b{display:block;font-size:1.2rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.sl{display:grid;grid-template-columns:auto 1fr 54px;gap:8px;align-items:center;font-size:.86rem;margin-top:8px}
+.sl input{width:100%}
+.sl b{text-align:right;font-variant-numeric:tabular-nums}
+table.sb{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:8px;font-variant-numeric:tabular-nums}
+table.sb th,table.sb td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:center}
+table.sb th{color:var(--mut);font-weight:600;font-size:.76rem}
+table.sb td:first-child{text-align:left;font-weight:700}
+table.sb td.best{color:var(--gold);font-weight:800}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opts button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.9rem}
+.opts button.right{border-color:#6fdc9a;background:#16352a}
+.opts button.wrong{border-color:#ff7d7d;background:#3a1d1d}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:.74rem;color:var(--mut);margin-top:6px}
+.legend span i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.cmp2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cmp2 div{background:var(--card2);border-radius:12px;padding:10px;font-size:.86rem}
+.cmp2 div b{display:block;font-size:.98rem;margin-bottom:4px}
+.sum3{margin-top:12px;background:linear-gradient(135deg,#1d4840,#2a3a58);border-radius:14px;padding:12px 14px}
+.sum3 ol{margin:4px 0;padding-left:20px;font-size:.92rem}
+.mine{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mine div{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.mine button{border:0;background:none;color:var(--mut);font-size:.9rem}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1316;color:var(--fg);font-size:.92rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{text-align:center;color:var(--mut);font-size:.78rem;margin-top:18px}
+footer a{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🤖 창고 로봇 길 찾기<small>같은 지도, 네 가지 방법 — 71칸을 뒤질까, 20칸만 볼까</small></h1>
+<div class="tabs">
+  <button class="on" data-tab="t1">① 경주</button>
+  <button data-tab="t2">② 짐작</button>
+  <button data-tab="t3">③ 지도 만들기</button>
+  <button data-tab="t4">④ 한눈에</button>
+</div>
+
+<!-- ① 경주 -->
+<section id="tab-t1">
+  <div class="card">
+    <h2>🏁 네 방법 시합</h2>
+    <p class="note" style="margin-top:0">가로 12 × 세로 8 창고. 🤖 왼쪽 가운데에서 출발해 🏁 오른쪽 끝까지. 위·아래·왼쪽·오른쪽으로 한 칸씩, ▦ 선반 칸은 못 갑니다. 로봇은 지도를 한눈에 못 보고 <b>한 칸씩 확인</b>합니다.</p>
+    <div class="algs" id="algs">
+      <button data-a="bfs" style="border-color:#5fb3ff">🌊 너비 우선</button>
+      <button data-a="dfs" style="border-color:#ff7da8">🕳️ 깊이 우선</button>
+      <button data-a="gr" style="border-color:#ffd166">🧲 탐욕</button>
+      <button data-a="as" style="border-color:#6fdc9a">⭐ A*</button>
+    </div>
+    <canvas id="cv" style="margin-top:8px"></canvas>
+    <div class="legend"><span><i style="background:#3a5560"></i>확인한 칸</span><span><i style="background:#806a2a"></i>대기 목록(기억 중)</span><span><i id="lgPath" style="background:#6fdc9a"></i>찾은 길</span><span><i style="background:#4a3a2a"></i>선반</span></div>
+    <div class="stats"><div>확인한 칸<b id="stE">-</b></div><div>찾은 길<b id="stP">-</b></div><div>지도에서 확인한 비율<b id="stM">-</b></div></div>
+    <div class="sl"><span>속도</span><input type="range" id="spd" min="1" max="6" value="3"><b id="spdV"></b></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="run">▶ 출발</button><button class="btn sec" id="runAll">⚡ 네 방법 모두 (결과만)</button></div>
+    <div id="runMsg"></div>
+  </div>
+  <div class="card">
+    <h2>📋 성적표 (이 지도)</h2>
+    <table class="sb" id="sb"></table>
+    <p class="note">확인한 칸이 적을수록 빠릅니다. (기억 공간 이야기는 ④ 참고 — 이렇게 작은 지도에서는 차이가 잘 드러나지 않고, 넓은 지도에서 커집니다.) 숫자는 이 앱의 지도와 순서 규칙(위→아래→왼→오)으로 직접 계산한 값이라, 지도를 바꾸면 달라집니다.</p>
+  </div>
+  <div class="card">
+    <h2>❓ 퀴즈 ① 최단 길 보장</h2>
+    <div class="say q">모든 칸의 이동 비용이 같을 때, <b>가장 짧은 길을 반드시</b> 찾아 주는 방법은?</div>
+    <div class="opts" id="q1"><button data-a="bfs">🌊 너비 우선 탐색</button><button data-a="dfs">🕳️ 깊이 우선 탐색</button><button data-a="none">🙅 둘 다 보장하지 못한다</button></div>
+    <div id="q1Msg"></div>
+  </div>
+</section>
+
+<!-- ② 짐작 -->
+<section id="tab-t2" hidden>
+  <div class="card">
+    <h2>🧭 남은 거리 짐작 — 휴리스틱</h2>
+    <p class="note" style="margin-top:0">목적지 좌표를 알면 "가로로 몇 칸 + 세로로 몇 칸"으로 남은 거리를 짐작할 수 있습니다(<b>맨해튼 거리</b>). 칸마다 짐작 h를 보고, 짐작을 부풀려(×w) A*를 돌려 보세요.</p>
+    <div class="sl"><span>짐작 배율 w</span><input type="range" id="wS" min="1" max="5" step="0.5" value="1"><b id="wV"></b></div>
+    <div class="row" style="margin-top:6px"><button class="pill on" id="showH">h 숫자 보기</button><button class="pill" id="showT">실제 남은 거리 보기</button></div>
+    <canvas id="cv2" style="margin-top:8px"></canvas>
+    <div class="stats"><div>확인한 칸<b id="s2E">-</b></div><div>찾은 길<b id="s2P">-</b></div><div>짐작 &gt; 실제인 칸<b id="s2V">-</b></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="run2">⭐ A* (f = g + w·h) 실행</button><button class="btn sec sm" id="trace">👣 부모 따라 되짚기</button></div>
+    <div id="w2Msg"></div>
+  </div>
+  <div class="card">
+    <h2>❓ 퀴즈 ② 짐작을 부풀리면</h2>
+    <div class="say q">A*에서 남은 거리 짐작을 실제보다 <b>크게 부풀리면</b>?</div>
+    <div class="opts" id="q2"><button data-a="0">⚡ 항상 더 빠르고 여전히 최단이다</button><button data-a="1">⚠️ 가장 짧은 길을 놓칠 수 있다</button><button data-a="2">😶 아무 변화가 없다</button></div>
+    <div id="q2Msg"></div>
+  </div>
+</section>
+
+<!-- ③ 지도 만들기 -->
+<section id="tab-t3" hidden>
+  <div class="card">
+    <h2>🗺️ 현실을 지도로 — 상태 공간</h2>
+    <p class="note" style="margin-top:0">창고에는 온도·조명·바닥 먼지·바퀴 상태 같은 정보가 수천 가지지만, 길 찾기에 필요한 건 <b>로봇이 어느 칸에 있는가</b> 하나. 칸(상태)과 이동 규칙(전이 모델)만 남긴 지도가 <b>상태 공간</b>입니다.</p>
+    <p class="note">칸을 눌러 <b>선반을 놓거나 치워</b> 보세요. 그다음 ① 경주로 가서 다시 시합!</p>
+    <canvas id="cv3" style="margin-top:8px"></canvas>
+    <div class="row" style="margin-top:8px"><button class="btn sec sm" id="mapDef">↺ 기본 지도</button><button class="btn sec sm" id="mapRnd">🎲 무작위 지도</button><button class="btn sec sm" id="mapClr">🧹 선반 모두 치우기</button></div>
+    <div id="mapMsg"></div>
+  </div>
+  <div class="card">
+    <h2>🚧 갑자기 짐이 쌓인다면?</h2>
+    <p class="note" style="margin-top:0">A*로 찾은 길 한가운데에 예고 없이 짐이 쌓였습니다. 지도에 바로 반영하고 <b>그 자리에서 다시</b> 길을 찾아 봅니다.</p>
+    <canvas id="cv4" style="margin-top:8px"></canvas>
+    <div class="row" style="margin-top:8px"><button class="btn" id="block">🚧 짐 쌓고 다시 찾기</button><button class="btn sec sm" id="unblock">↺</button></div>
+    <div id="blkMsg"></div>
+  </div>
+</section>
+
+<!-- ④ 한눈에 -->
+<section id="tab-t4" hidden>
+  <div class="card">
+    <h2>🎬 영상 속 창고의 성적표</h2>
+    <table class="sb"><tr><th>방법</th><th>확인한 칸</th><th>찾은 길</th></tr>
+      <tr><td style="color:#5fb3ff">🌊 너비 우선</td><td>71</td><td class="best">12 (최단)</td></tr>
+      <tr><td style="color:#ff7da8">🕳️ 깊이 우선</td><td>48</td><td>38</td></tr>
+      <tr><td style="color:#ffd166">🧲 탐욕</td><td class="best">17</td><td>16</td></tr>
+      <tr><td style="color:#6fdc9a">⭐ A*</td><td>20</td><td class="best">12 (최단)</td></tr></table>
+    <p class="note">다닐 수 있는 칸 79개, 최단 12칸인 영상 속 지도의 결과입니다. 이 앱의 기본 지도에서도 비슷한 모습이 나옵니다. A*가 <b>짧은 길과 적은 확인</b>을 둘 다 잡지요 — 게임 캐릭터, 내비게이션, 물류 로봇에 널리 쓰이는 이유.</p>
+  </div>
+  <div class="card">
+    <h2>🌊 너비 우선 vs 🕳️ 깊이 우선</h2>
+    <div class="cmp2"><div><b>🌊 너비 우선</b>🚶‍♂️ 줄 서기(<b>큐</b>): 먼저 온 칸 먼저<br>✅ 최단 보장<br>⚠️ 기억 공간 많이 — 방향 4개, 10걸음이면 후보가 4¹⁰ ≈ 100만 개까지</div><div><b>🕳️ 깊이 우선</b>🍽️ 접시 쌓기(<b>스택</b>): 최근 것 먼저<br>✅ 기억 공간 적게(가는 길 하나)<br>⚠️ 최단 보장 못 함, 방문 기록 없으면 맴돌 수도</div></div>
+    <div class="cmp2"><div><b>🧲 탐욕</b>남은 거리 짐작 h만 보고 가장 가까워 보이는 칸부터. 가장 빠르지만 걸어온 거리를 안 따져 돌아간 길도 답이 됨</div><div><b>⭐ A*</b>f = g(걸어온 거리) + h(남은 짐작). 짐작이 실제보다 크지 않으면(<b>허용 가능</b>) 최단 보장. 열린 목록·닫힌 목록, 부모를 따라 길 되짚기</div></div>
+    <p class="note">대각선 이동이 되면 맨해튼 거리가 실제보다 커질 수 있어 직선거리(유클리드) 같은 다른 짐작을 씁니다. <b>움직이는 규칙에 맞는 짐작</b>을 고르는 것이 핵심.</p>
+  </div>
+  <div class="card">
+    <h2>📌 세 줄 정리</h2>
+    <div class="sum3"><ol>
+      <li>길 찾기는 현실을 <b>칸과 이동 규칙만 남긴 상태 공간</b>으로 바꾸는 데서 시작한다.</li>
+      <li><b>너비 우선</b>은 최단을 보장하지만 메모리를 많이 쓰고, <b>깊이 우선</b>은 메모리를 아끼지만 최단을 보장하지 못한다.</li>
+      <li><b>A*</b>는 걸어온 거리와 <b>낙관적인 짐작</b>을 더해, 최단을 지키면서 확인할 칸을 줄인다.</li>
+    </ol></div>
+  </div>
+  <div class="card">
+    <h2>🤔 생각해 볼 질문</h2>
+    <p class="note" style="margin-top:0">창고에 예고 없이 짐이 쌓여 길이 막힌다면, 지도에 적힌 거리만 믿는 짐작은 어떤 문제를 일으킬까요? 떠오르는 생각이나 길 찾기 사례를 적어 보세요. (이 기기에만 저장)</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="myIn" maxlength="60" placeholder="예: 막힌 걸 알면 그 자리에서 다시 찾기"><button class="btn sm" id="myAdd">추가</button></div>
+    <div class="mine" id="mine"></div>
+  </div>
+</section>
+
+<footer>© 2026 정필 수심명 · <a href="https://blog.naver.com/omyman" target="_blank" rel="noopener">blog.naver.com/omyman</a><br>지능 02 부록 · 인터넷 없이 동작</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800);}
+const vib=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function prep(cv,ratio){const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth||320,h=Math.round(w*ratio);
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w,h};}
+function T(c,s,x,y,col,size,al,bl,wt){c.fillStyle=col;c.font=`${wt||''} ${size||12}px -apple-system,"Malgun Gothic",sans-serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';c.fillText(s,x,y);}
+
+/* ===== 지도 ===== */
+const W=12,H=8,S=3*W+0,G=2*W+11;
+const DEF='000010001010100100010000000010010000000000000101000000000100010000000000001000000000000000111010';
+let grid=[...DEF].map(Number);
+const D=[[0,-1],[0,1],[-1,0],[1,0]]; // 위, 아래, 왼, 오
+const nb=i=>{const x=i%W,y=(i/W)|0,o=[];for(const [dx,dy] of D){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(!grid[j])o.push(j);}return o;};
+const man=i=>Math.abs(i%W-G%W)+Math.abs(((i/W)|0)-((G/W)|0));
+function pathOf(par,t){const p=[t];let c=t;while(par[c]!==-1){c=par[c];p.push(c);}return p.reverse();}
+function trueDist(){const d=new Array(W*H).fill(Infinity);if(grid[G])return d;d[G]=0;const q=[G];let qi=0;while(qi<q.length){const c=q[qi++];for(const n of nb(c))if(d[n]===Infinity){d[n]=d[c]+1;q.push(n);}}return d;}
+/* 각 탐색은 "확인" 이벤트를 하나씩 내보내는 생성기 */
+function* bfs(){const par=new Array(W*H).fill(-2);par[S]=-1;const q=[S];let qi=0;
+  while(qi<q.length){const c=q[qi++];yield{c,front:q.slice(qi)};if(c===G)return pathOf(par,G);for(const n of nb(c))if(par[n]===-2){par[n]=c;q.push(n);}}return null;}
+function* dfs(){const par=new Array(W*H).fill(-2),seen=new Uint8Array(W*H),st=[[S,-1]];
+  while(st.length){const [c,p]=st.pop();if(seen[c])continue;seen[c]=1;par[c]=p;yield{c,front:st.filter(e=>!seen[e[0]]).map(e=>e[0])};if(c===G)return pathOf(par,G);for(const n of nb(c))if(!seen[n])st.push([n,c]);}return null;}
+function* best(fn){const gs=new Array(W*H).fill(Infinity),par=new Array(W*H).fill(-2),closed=new Uint8Array(W*H);gs[S]=0;par[S]=-1;let open=[[fn(0,man(S)),man(S),0,S]],ctr=1;
+  while(open.length){let bi=0;for(let k=1;k<open.length;k++){const a=open[k],b=open[bi];if(a[0]<b[0]||(a[0]===b[0]&&(a[1]<b[1]||(a[1]===b[1]&&a[2]<b[2]))))bi=k;}
+    const [,,,c]=open.splice(bi,1)[0];if(closed[c])continue;closed[c]=1;yield{c,front:open.filter(e=>!closed[e[3]]).map(e=>e[3])};if(c===G)return{path:pathOf(par,G),par};
+    for(const n of nb(c)){const ng=gs[c]+1;if(!closed[n]&&ng<gs[n]){gs[n]=ng;par[n]=c;open.push([fn(ng,man(n)),man(n),ctr++,n]);}}}return null;}
+const ALG={bfs:{n:'🌊 너비 우선',col:'#5fb3ff',g:()=>bfs()},dfs:{n:'🕳️ 깊이 우선',col:'#ff7da8',g:()=>dfs()},gr:{n:'🧲 탐욕',col:'#ffd166',g:()=>best((g,h)=>h)},as:{n:'⭐ A*',col:'#6fdc9a',g:()=>best((g,h)=>g+h)}};
+function runFull(gen){let r,seen=[],maxF=0;while(!(r=gen.next()).done){seen.push(r.value.c);maxF=Math.max(maxF,new Set(r.value.front).size);}
+  const v=r.value;const path=v?(Array.isArray(v)?v:v.path):null;return{seen,path,maxF,par:v&&v.par};}
+
+/* ===== 그리기 ===== */
+function drawGrid(cv,st){const {c,w,h}=prep(cv,H/W);const cs=w/W;c.clearRect(0,0,w,h);
+  const seen=new Set(st.seen||[]),front=new Set(st.front||[]),path=st.path||[],pset=new Set(path);
+  for(let i=0;i<W*H;i++){const x=(i%W)*cs,y=((i/W)|0)*cs;
+    let fill='#1a2428';if(grid[i])fill='#4a3a2a';else if(pset.has(i)&&st.pathCol)fill=st.pathCol;else if(seen.has(i))fill='#3a5560';else if(front.has(i))fill='#806a2a';
+    if(st.block===i)fill='#8a3a3a';
+    c.fillStyle=fill;c.fillRect(x+1,y+1,cs-2,cs-2);
+    if(grid[i]&&st.block!==i){c.strokeStyle='#6a5236';c.lineWidth=1;for(let k=1;k<3;k++){c.beginPath();c.moveTo(x+3,y+k*cs/3);c.lineTo(x+cs-3,y+k*cs/3);c.stroke();}}
+    if(st.block===i)T(c,'📦',x+cs/2,y+cs/2,'#fff',cs*.55);
+    if(st.label&&!grid[i]&&i!==S&&i!==G){const v=st.label[i];if(v!==undefined&&v!==Infinity)T(c,String(Math.round(v*10)/10),x+cs/2,y+cs/2,pset.has(i)&&st.pathCol?'#10302a':st.labelBad&&st.labelBad[i]?'#ff8a8a':'#9fb3b1',cs*.32,'center','middle',st.labelBad&&st.labelBad[i]?'bold':'');}}
+  if(path.length>1&&st.pathCol){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();path.forEach((p,k)=>{const x=(p%W+.5)*cs,y=(((p/W)|0)+.5)*cs;k?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
+  if(st.cur!=null){const x=(st.cur%W)*cs,y=((st.cur/W)|0)*cs;c.strokeStyle='#fff';c.lineWidth=2.5;c.strokeRect(x+2,y+2,cs-4,cs-4);}
+  if(st.trace!=null){const x=(st.trace%W+.5)*cs,y=(((st.trace/W)|0)+.5)*cs;T(c,'👣',x,y,'#fff',cs*.55);}
+  T(c,'🤖',(S%W+.5)*cs,(((S/W)|0)+.5)*cs,'#fff',cs*.6);T(c,'🏁',(G%W+.5)*cs,(((G/W)|0)+.5)*cs,'#fff',cs*.6);}
+
+/* ===== ① 경주 ===== */
+let alg='bfs',busy=false,results={};
+function selAlg(a){alg=a;$$('#algs button').forEach(b=>{b.classList.toggle('on',b.dataset.a===a);b.style.background=b.dataset.a===a?ALG[a].col+'33':'';});$('#lgPath').style.background=ALG[a].col;}
+$$('#algs button').forEach(b=>b.onclick=()=>{if(busy)return;selAlg(b.dataset.a);drawGrid($('#cv'),{});['stE','stP','stM'].forEach(k=>$('#'+k).textContent='-');$('#runMsg').innerHTML='';});
+const SPD=[1,2,4,8,16,40];
+$('#spd').addEventListener('input',()=>$('#spdV').textContent=['아주 느리게','느리게','보통','빠르게','아주 빠르게','최고'][+$('#spd').value-1]);
+function comment(a,r,all){if(!r.path)return'🚫 목적지에 갈 길이 없습니다! 선반이 길을 완전히 막았어요(③에서 지도 수정).';const L=r.path.length-1,opt=all.bfs.path.length-1;
+  return {bfs:`🌊 물결처럼 한 칸, 두 칸 거리 순서로 넓혀 가 <b>가장 짧은 ${L}칸</b>을 찾았습니다. 대신 칸을 <b>${r.seen.length}개</b>나 확인 — 다닐 수 있는 ${grid.filter(v=>!v).length}칸의 거의 전부. 넓은 지도라면 줄(큐)에 세워 둘 후보가 폭발적으로 늘어 메모리가 먼저 바닥날 수 있습니다.`,
+   dfs:`🕳️ 한 골목을 끝까지 파고들다(스택) 우연히 목적지를 만나자 그대로 멈췄습니다. 길이 <b>${L}칸</b> — 최단 ${opt}칸보다 ${(L/opt).toFixed(1)}배! 대신 지금 가고 있는 길만 기억하면 되는 방식이라, 넓은 지도에서 메모리를 아낍니다.`,
+   gr:`🧲 목적지와 가까워 보이는 칸만 믿고 곧장 — 확인 <b>${r.seen.length}칸</b>으로 가장 빠릅니다. 그런데 길은 <b>${L}칸</b>${L>opt?`(최단보다 ${L-opt}칸 김)`:''}. 걸어온 거리를 따지지 않아 선반에 막혀 비켜 간 길도 그대로 답이 됩니다.`,
+   as:`⭐ 걸어온 거리 g + 남은 짐작 h를 함께 보니, <b>최단 ${L}칸</b>을 지키면서 확인은 <b>${r.seen.length}칸</b>뿐! 너비 우선(${all.bfs.seen.length}칸)과 같은 답을 훨씬 적게 보고 찾았습니다.`}[a];}
+const pct=n=>Math.round(n/grid.filter(v=>!v).length*100)+'%';
+function computeAll(){const o={};for(const k in ALG)o[k]=runFull(ALG[k].g());results=o;drawSB();return o;}
+function drawSB(){const o=results;if(!o.bfs){$('#sb').innerHTML='';return;}const L=k=>o[k].path?o[k].path.length-1:Infinity;
+  const minE=Math.min(...Object.values(o).map(r=>r.seen.length)),minL=Math.min(...Object.keys(o).map(L)),minM=Math.min(...Object.values(o).map(r=>r.maxF));
+  $('#sb').innerHTML=`<tr><th>방법</th><th>확인한 칸</th><th>찾은 길</th><th>확인 비율</th></tr>`+Object.keys(ALG).map(k=>`<tr><td style="color:${ALG[k].col}">${ALG[k].n}</td><td class="${o[k].seen.length===minE?'best':''}">${o[k].seen.length}</td><td class="${L(k)===minL?'best':''}">${o[k].path?L(k)+(L(k)===minL?' (최단)':''):'없음'}</td><td>${pct(o[k].seen.length)}</td></tr>`).join('');}
+$('#run').onclick=async()=>{if(busy)return;busy=true;$('#run').disabled=$('#runAll').disabled=true;const all=computeAll(),gen=ALG[alg].g();const seen=[];let r,maxF=0,last;
+  while(!(r=gen.next()).done){seen.push(r.value.c);const f=new Set(r.value.front);maxF=Math.max(maxF,f.size);last=r.value;
+    drawGrid($('#cv'),{seen,front:[...f],cur:r.value.c});$('#stE').textContent=seen.length;$('#stM').textContent=pct(seen.length);
+    await new Promise(res=>setTimeout(res,Math.max(8,220/SPD[+$('#spd').value-1])));}
+  const v=r.value,path=v?(Array.isArray(v)?v:v.path):null;
+  drawGrid($('#cv'),{seen,path:path||[],pathCol:ALG[alg].col});$('#stP').textContent=path?path.length-1+'칸':'없음';
+  $('#runMsg').innerHTML=`<div class="say">${comment(alg,{seen,path,maxF},all)}</div>`;vib([30,40,60]);busy=false;$('#run').disabled=$('#runAll').disabled=false;};
+$('#runAll').onclick=()=>{computeAll();toast('성적표를 채웠습니다 👇');drawGrid($('#cv'),{seen:results[alg].seen,path:results[alg].path||[],pathCol:ALG[alg].col});
+  $('#stE').textContent=results[alg].seen.length;$('#stP').textContent=results[alg].path?results[alg].path.length-1+'칸':'없음';$('#stM').textContent=pct(results[alg].seen.length);};
+$$('#q1 button').forEach(b=>b.onclick=()=>{const ok=b.dataset.a==='bfs';$$('#q1 button').forEach(x=>x.className=x.dataset.a==='bfs'?'right':x===b?'wrong':'');vib(ok?[30,40,60]:80);
+  $('#q1Msg').innerHTML=`<div class="res ${ok?'g':'r'}">${ok?'🎉 정답!':'아쉽네요.'} 정답은 <b>너비 우선 탐색</b>. 한 칸 거리, 두 칸 거리 순서로 넓혀 가니 <b>목적지를 처음 만나는 순간이 곧 가장 짧은 거리</b>입니다.<br>깊이 우선은 처음 만난 길이 짧다는 보장이 없고, 순환하는 길에서 방문한 칸을 기록하지 않으면 영원히 맴돌 수도 있습니다.</div>`;});
+
+/* ===== ② 짐작 ===== */
+let lab='h',lastAs=null;
+function hView(){const w=+$('#wS').value;$('#wV').textContent='×'+w;const td=trueDist(),hv={},bad={};let viol=0;
+  for(let i=0;i<W*H;i++){if(grid[i])continue;hv[i]=lab==='h'?w*man(i):td[i];if(w*man(i)>td[i]&&td[i]!==Infinity){bad[i]=1;viol++;}}
+  $('#s2V').textContent=viol;return{hv,bad,viol};}
+function drawW(st){const {hv,bad}=hView();drawGrid($('#cv2'),Object.assign({label:hv,labelBad:lab==='h'?bad:null},st||{}));}
+$('#wS').addEventListener('input',()=>{lastAs=null;drawW();$('#w2Msg').innerHTML='';['s2E','s2P'].forEach(k=>$('#'+k).textContent='-');});
+$('#showH').onclick=()=>{lab='h';$('#showH').classList.add('on');$('#showT').classList.remove('on');drawW(lastAs?{seen:lastAs.seen,path:lastAs.path,pathCol:'#6fdc9a'}:{});};
+$('#showT').onclick=()=>{lab='t';$('#showT').classList.add('on');$('#showH').classList.remove('on');drawW(lastAs?{seen:lastAs.seen,path:lastAs.path,pathCol:'#6fdc9a'}:{});};
+$('#run2').onclick=()=>{const w=+$('#wS').value;const r=runFull(best((g,h)=>g+w*h));lastAs=r;const opt=runFull(bfs());const {viol}=hView();
+  drawW({seen:r.seen,path:r.path||[],pathCol:'#6fdc9a'});$('#s2E').textContent=r.seen.length;$('#s2P').textContent=r.path?r.path.length-1+'칸':'없음';
+  const L=r.path?r.path.length-1:0,O=opt.path?opt.path.length-1:0;
+  $('#w2Msg').innerHTML=w===1?`<div class="say">✅ 맨해튼 거리 그대로(w = 1). 네 방향으로만 움직이니 선반을 돌아가는 실제 거리는 짐작보다 <b>같거나 깁니다</b> — 짐작이 실제보다 큰 칸이 <b>${viol}개</b>. 이런 <b>낙관적</b> 짐작(허용 가능한 휴리스틱)이면 A*는 최단(${L}칸)을 보장합니다.</div>`
+    :`<div class="${L>O?'res r':'res y'}">${L>O?`⚠️ 짐작을 ${w}배로 부풀렸더니 길이 <b>${L}칸</b> — 최단 ${O}칸을 놓쳤습니다!`:`짐작 ${w}배: 이번 지도에선 운 좋게 최단(${L}칸)을 지켰습니다. 하지만 <b>보장은 사라졌습니다</b>.`} 확인한 칸 ${r.seen.length}개. 짐작이 실제보다 큰 칸(빨간 숫자)이 <b>${viol}개</b> — 지름길 칸을 "멀다"고 겁먹고 뒤로 미루다 다른 길로 먼저 도착할 수 있습니다. 속도를 위해 일부러 부풀리는 방법도 쓰는데, 이때는 최단 보장을 조금 포기하는 것입니다.</div>`;vib(30);};
+$('#trace').onclick=async()=>{if(!lastAs||!lastAs.path){toast('먼저 A*를 실행하세요');return;}const p=lastAs.path.slice().reverse();
+  for(let k=0;k<p.length;k++){drawW({seen:lastAs.seen,path:lastAs.path.slice(lastAs.path.length-1-k),pathCol:'#6fdc9a',trace:p[k]});await new Promise(r=>setTimeout(r,140));}
+  $('#w2Msg').insertAdjacentHTML('afterbegin','<div class="say q">👣 각 칸은 자신을 처음 발견한 <b>이전 칸(부모)</b>을 기억합니다. 목적지에서 부모 → 부모의 부모로 출발점까지 거슬러 올라간 뒤 <b>순서를 뒤집으면</b> 출발→도착 길! 확인할 후보는 <b>열린 목록</b>, 이미 확인한 칸은 <b>닫힌 목록</b>에 두어 같은 칸을 두 번 보지 않습니다.</div>');};
+$$('#q2 button').forEach(b=>b.onclick=()=>{const ok=b.dataset.a==='1';$$('#q2 button').forEach(x=>x.className=x.dataset.a==='1'?'right':x===b?'wrong':'');vib(ok?[30,40,60]:80);
+  $('#q2Msg').innerHTML=`<div class="res ${ok?'g':'r'}">${ok?'🎉 정답!':'아쉽네요.'} 정답은 <b>가장 짧은 길을 놓칠 수 있다</b>. 실제로는 지름길인 칸을 아주 멀다고 짐작하면 그 칸을 뒤로 미루다 다른 길로 먼저 도착해 버립니다 — "겁먹고 지름길을 안 가 보는" 셈. 그래서 최단을 보장하려면 짐작이 실제 남은 거리보다 <b>절대 크면 안 됩니다</b>(허용 가능한 휴리스틱). 위 슬라이더로 직접 확인해 보세요.</div>`;});
+
+/* ===== ③ 지도 편집 ===== */
+function drawEdit(){drawGrid($('#cv3'),{});const free=grid.filter(v=>!v).length,r=runFull(bfs());
+  $('#mapMsg').innerHTML=`<div class="say">다닐 수 있는 칸 <b>${free}개</b> · 선반 ${W*H-free}개 · 최단 길 ${r.path?'<b>'+(r.path.length-1)+'칸</b>':'<b style="color:#ff8a8a">없음(막힘!)</b>'} · 출발점 짐작 h = ${man(S)}칸</div>`;}
+$('#cv3').addEventListener('click',e=>{const rc=$('#cv3').getBoundingClientRect(),cs=rc.width/W,x=Math.floor((e.clientX-rc.left)/cs),y=Math.floor((e.clientY-rc.top)/cs),i=y*W+x;
+  if(x<0||y<0||x>=W||y>=H||i===S||i===G)return;grid[i]=grid[i]?0:1;vib(10);results={};drawSB();drawEdit();});
+$('#mapDef').onclick=()=>{grid=[...DEF].map(Number);results={};drawSB();drawEdit();};
+$('#mapClr').onclick=()=>{grid=new Array(W*H).fill(0);results={};drawSB();drawEdit();};
+$('#mapRnd').onclick=()=>{for(let t=0;t<200;t++){grid=new Array(W*H).fill(0);let k=0;while(k<17){const j=Math.floor(Math.random()*W*H);if(j===S||j===G||grid[j])continue;grid[j]=1;k++;}if(runFull(bfs()).path)break;}results={};drawSB();drawEdit();};
+/* ③ 짐 쌓기 */
+let blocked=null;
+function drawBlk(st){drawGrid($('#cv4'),st||{});}
+$('#block').onclick=()=>{if(blocked!==null){toast('↺로 먼저 되돌리세요');return;}const r1=runFull(best((g,h)=>g+h));if(!r1.path){toast('길이 없습니다');return;}
+  const mid=r1.path[Math.floor(r1.path.length/2)];blocked=mid;grid[mid]=1;const r2=runFull(best((g,h)=>g+h));
+  drawBlk({path:r2.path||[],pathCol:'#6fdc9a',block:mid,seen:r2.seen});
+  $('#blkMsg').innerHTML=`<div class="say q">🚧 원래 길 ${r1.path.length-1}칸의 한가운데가 막혔습니다. 지도에 바로 반영하고 다시 찾으니 ${r2.path?`새 길 <b>${r2.path.length-1}칸</b>(확인 ${r2.seen.length}칸)`:'<b>길이 없습니다!</b>'}. 지도에 적힌 옛 정보만 믿었다면 로봇은 짐 앞에서 멈췄겠지요. <b>바뀌는 현실을 지도에 얼마나 빨리 반영하느냐</b>가 현장 성능을 좌우합니다.</div>`;results={};drawSB();vib(60);};
+$('#unblock').onclick=()=>{if(blocked!==null){grid[blocked]=0;blocked=null;}const r=runFull(best((g,h)=>g+h));drawBlk({path:r.path||[],pathCol:'#6fdc9a'});$('#blkMsg').innerHTML='';results={};drawSB();};
+
+/* ===== ④ ===== */
+const MK='pathbot.mine';let mine=[];try{mine=JSON.parse(localStorage.getItem(MK)||'[]');if(!Array.isArray(mine))mine=[];}catch(e){mine=[];}
+const saveM=()=>{try{localStorage.setItem(MK,JSON.stringify(mine));}catch(e){}};
+function drawMine(){$('#mine').innerHTML=mine.length?mine.map((m,i)=>`<div><span>🧭 ${esc(m)}</span><button data-d="${i}" aria-label="지우기">✕</button></div>`).join(''):'<p class="note">③의 🚧 짐 쌓기 실험도 함께 해 보세요.</p>';
+  $$('#mine button').forEach(b=>b.onclick=()=>{mine.splice(+b.dataset.d,1);saveM();drawMine();});}
+$('#myAdd').onclick=()=>{const v=$('#myIn').value.trim();if(!v)return;mine.unshift(v);mine=mine.slice(0,30);saveM();$('#myIn').value='';drawMine();toast('생각 하나 기록!');};
+$('#myIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#myAdd').click();});
+
+/* ===== 탭 ===== */
+function show(t){if(busy&&t!=='t1')return toast('경주가 끝난 뒤 이동하세요');$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['t1','t2','t3','t4'].forEach(k=>$('#tab-'+k).hidden=k!==t);
+  if(t==='t1'){drawGrid($('#cv'),{});drawSB();}if(t==='t2'){lastAs=null;drawW();}if(t==='t3'){drawEdit();if(blocked!==null){grid[blocked]=0;blocked=null;}$('#unblock').click();}window.scrollTo(0,0);}
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+window.addEventListener('resize',()=>{if(!$('#tab-t1').hidden&&!busy)drawGrid($('#cv'),{});if(!$('#tab-t2').hidden)drawW(lastAs?{seen:lastAs.seen,path:lastAs.path||[],pathCol:'#6fdc9a'}:{});if(!$('#tab-t3').hidden){drawEdit();drawBlk({});}});
+selAlg('bfs');$('#spd').dispatchEvent(new Event('input'));drawGrid($('#cv'),{});computeAll();
+window.__res=()=>{computeAll();const o={};for(const k in results)o[k]=[results[k].seen.length,results[k].path?results[k].path.length-1:null,results[k].maxF];return o;};
+})();
+</script>
+</body>
+</html>
